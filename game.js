@@ -75,10 +75,12 @@ function activatePart(partId) {
   } else if (partId === "burner") {
     state.burnerOn = !state.burnerOn;
   } else if (partId === "pump") {
-    state.pumpActive = !state.pumpActive;
+    // Clicking pump increases pressure and ensures pump is active
+    state.pumpActive = true;
+    state.pressure = Math.min(130, state.pressure + 6);
   } else if (partId === "valve") {
-    // Vent steam pressure
-    state.pressure = Math.max(92, state.pressure - 8);
+    // Release steam pressure
+    state.pressure = Math.max(90, state.pressure - 10);
   } else if (partId === "gears") {
     state.gearBoost = !state.gearBoost;
   }
@@ -103,8 +105,10 @@ window.addEventListener("keydown", (e) => {
     activatePart("burner");
   } else if (key === "p") {
     activatePart("pump");
-  } else if (key === "v") {
+  } else if (key === "v" || key === "-" || key === "[") {
     activatePart("valve");
+  } else if (key === "e" || key === "=" || key === "+" || key === "]") {
+    state.pressure = Math.min(130, state.pressure + 6);
   } else if (key === "g") {
     activatePart("gears");
   } else if (key === "t") {
@@ -440,7 +444,7 @@ function drawTitleBadge() {
 
   ctx.fillStyle = "#c9a87c";
   ctx.font = "13px Georgia, serif";
-  ctx.fillText("Boiling & Heating • Phase 5", 40, 68);
+  ctx.fillText("Pressure & Valves • Phase 6", 40, 68);
   ctx.restore();
 }
 
@@ -457,7 +461,7 @@ function drawControlsHint() {
   ctx.fillStyle = "#d9c2a3";
   ctx.font = "12px monospace";
   ctx.fillText(
-    "Click parts or keys: [H/Space] Burner  [Up/Down] Heat  [P] Pump  [V] Vent  [G] Gears",
+    "Click parts or keys: [H] Burner  [T] Heat Tube  [E/+] +Press  [V/-] Vent  [G] Gears",
     38,
     HEIGHT - 33
   );
@@ -615,7 +619,10 @@ function drawHypsometerMachine() {
   // Pressure Gauge dial
   const gx = 565;
   const gy = 262;
-  ctx.fillStyle = "#c9924b";
+  const highPressure = pressureKpa >= 115;
+  const warningFlash = highPressure && Math.sin(time * 10) > 0;
+
+  ctx.fillStyle = warningFlash ? "#d93829" : "#c9924b";
   ctx.beginPath();
   ctx.arc(gx, gy, 36, 0, Math.PI * 2);
   ctx.fill();
@@ -624,6 +631,13 @@ function drawHypsometerMachine() {
   ctx.beginPath();
   ctx.arc(gx, gy, 29, 0, Math.PI * 2);
   ctx.fill();
+
+  // Red danger zone arc on gauge (115-125 kPa)
+  ctx.strokeStyle = "#d93829";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(gx, gy, 25, Math.PI * 0.32, Math.PI * 0.75);
+  ctx.stroke();
 
   // Gauge ticks
   ctx.strokeStyle = "#3a2c20";
@@ -665,7 +679,23 @@ function drawHypsometerMachine() {
   ctx.fillStyle = "#f2b866";
   ctx.font = "13px monospace";
   ctx.fillText(`TEMP: ${tempC.toFixed(1)} C`, 547, 388);
+  ctx.fillStyle = highPressure ? "#ff6b5b" : "#f2b866";
   ctx.fillText(`PRES: ${pressureKpa.toFixed(1)} kPa`, 547, 410);
+
+  // High Pressure Warning Banner
+  if (highPressure) {
+    ctx.fillStyle = warningFlash ? "rgba(217, 56, 41, 0.92)" : "rgba(150, 30, 20, 0.85)";
+    ctx.strokeStyle = "#ffb3a7";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(WIDTH / 2 - 170, 24, 340, 40, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#fff5f2";
+    ctx.font = "bold 15px monospace";
+    ctx.fillText("! HIGH PRESSURE - VENT VALVE [V] !", WIDTH / 2 - 150, 49);
+  }
 
   ctx.restore();
 }
