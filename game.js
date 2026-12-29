@@ -26,6 +26,84 @@ const steamPuffs = Array.from({ length: 18 }, (_, i) => ({
 
 let time = 0;
 
+// Interactive machine state (Phase 4)
+const state = {
+  burnerOn: true,
+  heatLevel: 0.65, // 0.0 to 1.0
+  pumpActive: true,
+  gearBoost: false,
+  temperature: 98.4,
+  pressure: 101.3,
+  hoveredPart: null,
+};
+
+const interactiveParts = [
+  { id: "burner", label: "Heating Chamber (Click / H)", x: 405, y: 408, w: 120, h: 62 },
+  { id: "valve", label: "Steam Valve (Click / V)", x: 825, y: 215, w: 40, h: 40 },
+  { id: "pump", label: "Steam Pump (Click / P)", x: 790, y: 365, w: 175, h: 135 },
+  { id: "gears", label: "Gear Drive (Click / G)", x: 655, y: 355, w: 170, h: 110 },
+];
+
+function getCanvasCoords(e) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: ((e.clientX - rect.left) / rect.width) * WIDTH,
+    y: ((e.clientY - rect.top) / rect.height) * HEIGHT,
+  };
+}
+
+function findHoveredPart(x, y) {
+  return interactiveParts.find(
+    (p) => x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h
+  ) || null;
+}
+
+function activatePart(partId) {
+  if (partId === "burner") {
+    state.burnerOn = !state.burnerOn;
+  } else if (partId === "pump") {
+    state.pumpActive = !state.pumpActive;
+  } else if (partId === "valve") {
+    // Vent steam pressure
+    state.pressure = Math.max(92, state.pressure - 8);
+  } else if (partId === "gears") {
+    state.gearBoost = !state.gearBoost;
+  }
+}
+
+canvas.addEventListener("mousemove", (e) => {
+  const { x, y } = getCanvasCoords(e);
+  state.hoveredPart = findHoveredPart(x, y);
+  canvas.style.cursor = state.hoveredPart ? "pointer" : "default";
+});
+
+canvas.addEventListener("click", (e) => {
+  const { x, y } = getCanvasCoords(e);
+  const part = findHoveredPart(x, y);
+  if (part) activatePart(part.id);
+});
+
+window.addEventListener("keydown", (e) => {
+  const key = e.key.toLowerCase();
+  if (key === "h" || e.code === "Space") {
+    e.preventDefault();
+    activatePart("burner");
+  } else if (key === "p") {
+    activatePart("pump");
+  } else if (key === "v") {
+    activatePart("valve");
+  } else if (key === "g") {
+    activatePart("gears");
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    state.heatLevel = Math.min(1, state.heatLevel + 0.1);
+    state.burnerOn = true;
+  } else if (e.key === "ArrowDown") {
+    e.preventDefault();
+    state.heatLevel = Math.max(0.1, state.heatLevel - 0.1);
+  }
+});
+
 function drawWallAndPlanks() {
   // Base wall gradient
   const wallGrad = ctx.createLinearGradient(0, 0, 0, 500);
@@ -245,9 +323,11 @@ function drawGear(cx, cy, outerR, teeth, angle, color, innerColor) {
 }
 
 function drawGears() {
-  drawGear(735, 395, 42, 12, time * 0.8, "#b58947", "#6e4e23");
-  drawGear(798, 432, 28, 8, -time * 1.2 + 0.3, "#8f6b38", "#4d3619");
-  drawGear(680, 440, 24, 8, -time * 1.4, "#9aa3ab", "#4e565e");
+  const speed = state.pumpActive ? (state.gearBoost ? 2.2 : 1.0) : 0.05;
+  const t = time * speed;
+  drawGear(735, 395, 42, 12, t * 0.8, "#b58947", "#6e4e23");
+  drawGear(798, 432, 28, 8, -t * 1.2 + 0.3, "#8f6b38", "#4d3619");
+  drawGear(680, 440, 24, 8, -t * 1.4, "#9aa3ab", "#4e565e");
 }
 
 function drawWoodenTables() {
@@ -262,7 +342,8 @@ function drawWoodenTables() {
 }
 
 function drawSteamPumpAndGlass() {
-  const pistonOffset = Math.sin(time * 3.2) * 14;
+  const pumpSpeed = state.pumpActive ? (state.gearBoost ? 5.2 : 3.2) : 0;
+  const pistonOffset = state.pumpActive ? Math.sin(time * pumpSpeed) * 14 : 0;
 
   ctx.save();
   // Cast-iron base on workbench
@@ -344,15 +425,66 @@ function drawTitleBadge() {
 
   ctx.fillStyle = "#c9a87c";
   ctx.font = "13px Georgia, serif";
-  ctx.fillText("Hypsometer Machine • Phase 3", 40, 68);
+  ctx.fillText("Interactive Workshop • Phase 4", 40, 68);
   ctx.restore();
 }
 
+function drawControlsHint() {
+  ctx.save();
+  ctx.fillStyle = "rgba(20, 12, 8, 0.72)";
+  ctx.strokeStyle = "#5c3e26";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(24, HEIGHT - 54, 650, 34, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#d9c2a3";
+  ctx.font = "12px monospace";
+  ctx.fillText(
+    "Click parts or keys: [H/Space] Burner  [Up/Down] Heat  [P] Pump  [V] Vent  [G] Gears",
+    38,
+    HEIGHT - 33
+  );
+
+  if (state.hoveredPart) {
+    ctx.strokeStyle = "rgba(255, 215, 130, 0.85)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(
+      state.hoveredPart.x,
+      state.hoveredPart.y,
+      state.hoveredPart.w,
+      state.hoveredPart.h
+    );
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = "#ffe2a8";
+    ctx.font = "bold 12px Georgia, serif";
+    ctx.fillText(
+      state.hoveredPart.label,
+      state.hoveredPart.x,
+      state.hoveredPart.y - 8
+    );
+  }
+  ctx.restore();
+}
+
+function updateSimulation() {
+  const targetTemp = state.burnerOn ? 75 + state.heatLevel * 45 : 24;
+  state.temperature += (targetTemp - state.temperature) * 0.02;
+
+  const targetPressure = state.burnerOn
+    ? 95 + state.heatLevel * 22 + (state.pumpActive ? 3 : 0)
+    : 92;
+  state.pressure += (targetPressure - state.pressure) * 0.025;
+}
+
 function drawHypsometerMachine() {
-  const pulse = Math.sin(time * 2.2);
-  const tempC = 98.4 + pulse * 1.8;
-  const pressureKpa = 101.3 + pulse * 6.5;
-  const needleAngle = -Math.PI * 0.75 + ((pressureKpa - 90) / 30) * (Math.PI * 1.5);
+  const tempC = state.temperature;
+  const pressureKpa = state.pressure;
+  const clampedP = Math.max(90, Math.min(125, pressureKpa));
+  const needleAngle = -Math.PI * 0.75 + ((clampedP - 90) / 35) * (Math.PI * 1.5);
 
   ctx.save();
 
@@ -370,23 +502,30 @@ function drawHypsometerMachine() {
   ctx.strokeRect(405, 408, 120, 62);
 
   // Heating chamber viewing window & glow
-  const fireGlow = ctx.createRadialGradient(465, 444, 6, 465, 444, 48);
-  fireGlow.addColorStop(0, "rgba(255, 220, 110, 0.95)");
-  fireGlow.addColorStop(0.5, "rgba(255, 110, 30, 0.75)");
-  fireGlow.addColorStop(1, "rgba(120, 20, 5, 0.15)");
-  ctx.fillStyle = fireGlow;
-  ctx.beginPath();
-  ctx.roundRect(425, 422, 80, 34, 8);
-  ctx.fill();
-
-  // Animated flame tongues
-  ctx.fillStyle = "rgba(255, 235, 150, 0.85)";
-  for (let i = 0; i < 3; i++) {
-    const fx = 442 + i * 22;
-    const fh = 14 + Math.sin(time * 8 + i * 2) * 4;
+  if (state.burnerOn) {
+    const fireGlow = ctx.createRadialGradient(465, 444, 6, 465, 444, 48);
+    fireGlow.addColorStop(0, `rgba(255, 220, 110, ${0.65 + state.heatLevel * 0.35})`);
+    fireGlow.addColorStop(0.5, `rgba(255, 110, 30, ${0.45 + state.heatLevel * 0.35})`);
+    fireGlow.addColorStop(1, "rgba(120, 20, 5, 0.15)");
+    ctx.fillStyle = fireGlow;
     ctx.beginPath();
-    ctx.moveTo(fx - 7, 452);
-    ctx.quadraticCurveTo(fx, 452 - fh, fx + 7, 452);
+    ctx.roundRect(425, 422, 80, 34, 8);
+    ctx.fill();
+
+    // Animated flame tongues
+    ctx.fillStyle = "rgba(255, 235, 150, 0.85)";
+    for (let i = 0; i < 3; i++) {
+      const fx = 442 + i * 22;
+      const fh = (10 + state.heatLevel * 8) + Math.sin(time * 8 + i * 2) * 4;
+      ctx.beginPath();
+      ctx.moveTo(fx - 7, 452);
+      ctx.quadraticCurveTo(fx, 452 - fh, fx + 7, 452);
+      ctx.fill();
+    }
+  } else {
+    ctx.fillStyle = "#120f0d";
+    ctx.beginPath();
+    ctx.roundRect(425, 422, 80, 34, 8);
     ctx.fill();
   }
 
@@ -482,6 +621,7 @@ function drawHypsometerMachine() {
 
 function render() {
   time += 0.016;
+  updateSimulation();
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
   drawWallAndPlanks();
   drawPipes();
@@ -495,6 +635,7 @@ function render() {
   drawOverheadLamp();
   updateAndDrawDust();
   drawTitleBadge();
+  drawControlsHint();
 
   requestAnimationFrame(render);
 }
