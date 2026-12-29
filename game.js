@@ -344,7 +344,139 @@ function drawTitleBadge() {
 
   ctx.fillStyle = "#c9a87c";
   ctx.font = "13px Georgia, serif";
-  ctx.fillText("Steampump Workshop • Phase 2", 40, 68);
+  ctx.fillText("Hypsometer Machine • Phase 3", 40, 68);
+  ctx.restore();
+}
+
+function drawHypsometerMachine() {
+  const pulse = Math.sin(time * 2.2);
+  const tempC = 98.4 + pulse * 1.8;
+  const pressureKpa = 101.3 + pulse * 6.5;
+  const needleAngle = -Math.PI * 0.75 + ((pressureKpa - 90) / 30) * (Math.PI * 1.5);
+
+  ctx.save();
+
+  // Machine base plate on workbench
+  ctx.fillStyle = "#26292d";
+  ctx.fillRect(360, 478, 250, 22);
+  ctx.fillStyle = "#484e54";
+  ctx.fillRect(370, 470, 230, 8);
+
+  // Heating chamber (lower firebox with glowing embers & flame)
+  ctx.fillStyle = "#1f1d1c";
+  ctx.strokeStyle = "#5c4330";
+  ctx.lineWidth = 2;
+  ctx.fillRect(405, 408, 120, 62);
+  ctx.strokeRect(405, 408, 120, 62);
+
+  // Heating chamber viewing window & glow
+  const fireGlow = ctx.createRadialGradient(465, 444, 6, 465, 444, 48);
+  fireGlow.addColorStop(0, "rgba(255, 220, 110, 0.95)");
+  fireGlow.addColorStop(0.5, "rgba(255, 110, 30, 0.75)");
+  fireGlow.addColorStop(1, "rgba(120, 20, 5, 0.15)");
+  ctx.fillStyle = fireGlow;
+  ctx.beginPath();
+  ctx.roundRect(425, 422, 80, 34, 8);
+  ctx.fill();
+
+  // Animated flame tongues
+  ctx.fillStyle = "rgba(255, 235, 150, 0.85)";
+  for (let i = 0; i < 3; i++) {
+    const fx = 442 + i * 22;
+    const fh = 14 + Math.sin(time * 8 + i * 2) * 4;
+    ctx.beginPath();
+    ctx.moveTo(fx - 7, 452);
+    ctx.quadraticCurveTo(fx, 452 - fh, fx + 7, 452);
+    ctx.fill();
+  }
+
+  // Main brass hypsometer boiler / steam column above heating chamber
+  const boilerGrad = ctx.createLinearGradient(415, 0, 515, 0);
+  boilerGrad.addColorStop(0, "#6e4923");
+  boilerGrad.addColorStop(0.45, "#dba45c");
+  boilerGrad.addColorStop(1, "#593818");
+  ctx.fillStyle = boilerGrad;
+  ctx.fillRect(415, 285, 100, 123);
+
+  // Upper glass condenser / hypsometer dome
+  ctx.fillStyle = "rgba(175, 225, 240, 0.25)";
+  ctx.strokeStyle = "rgba(225, 245, 255, 0.65)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(432, 205, 66, 80, 18);
+  ctx.fill();
+  ctx.stroke();
+
+  // Thermometer stem inside glass dome
+  ctx.fillStyle = "#d9e2e8";
+  ctx.fillRect(462, 218, 6, 56);
+  ctx.fillStyle = "#d93829";
+  ctx.fillRect(463, 238 - pulse * 5, 4, 34 + pulse * 5);
+
+  // Connecting pipe from boiler to pressure gauge
+  ctx.strokeStyle = "#b87b3e";
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(515, 325);
+  ctx.lineTo(565, 325);
+  ctx.lineTo(565, 295);
+  ctx.stroke();
+
+  // Pressure Gauge dial
+  const gx = 565;
+  const gy = 262;
+  ctx.fillStyle = "#c9924b";
+  ctx.beginPath();
+  ctx.arc(gx, gy, 36, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "#f5ecd8";
+  ctx.beginPath();
+  ctx.arc(gx, gy, 29, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Gauge ticks
+  ctx.strokeStyle = "#3a2c20";
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i <= 8; i++) {
+    const a = -Math.PI * 0.75 + (i / 8) * (Math.PI * 1.5);
+    ctx.beginPath();
+    ctx.moveTo(gx + Math.cos(a) * 21, gy + Math.sin(a) * 21);
+    ctx.lineTo(gx + Math.cos(a) * 27, gy + Math.sin(a) * 27);
+    ctx.stroke();
+  }
+
+  // Gauge needle
+  ctx.strokeStyle = "#b8291e";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(gx, gy);
+  ctx.lineTo(gx + Math.cos(needleAngle) * 22, gy + Math.sin(needleAngle) * 22);
+  ctx.stroke();
+
+  ctx.fillStyle = "#2b2118";
+  ctx.beginPath();
+  ctx.arc(gx, gy, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Live Values Readout Plaque
+  ctx.fillStyle = "rgba(20, 13, 9, 0.82)";
+  ctx.strokeStyle = "#8a623b";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(535, 345, 135, 82, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#e8d5b7";
+  ctx.font = "bold 12px Georgia, serif";
+  ctx.fillText("HYPSOMETER", 547, 365);
+
+  ctx.fillStyle = "#f2b866";
+  ctx.font = "13px monospace";
+  ctx.fillText(`TEMP: ${tempC.toFixed(1)} C`, 547, 388);
+  ctx.fillText(`PRES: ${pressureKpa.toFixed(1)} kPa`, 547, 410);
+
   ctx.restore();
 }
 
@@ -357,6 +489,7 @@ function render() {
   drawGears();
   drawWoodenTables();
   drawWorkbench();
+  drawHypsometerMachine();
   drawSteamPumpAndGlass();
   updateAndDrawSteam();
   drawOverheadLamp();
