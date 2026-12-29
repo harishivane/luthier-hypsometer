@@ -14,6 +14,18 @@ const dustMotes = Array.from({ length: 28 }, () => ({
   alpha: 0.15 + Math.random() * 0.35,
 }));
 
+// Steam puffs rising from the steam pump exhaust
+const steamPuffs = Array.from({ length: 18 }, (_, i) => ({
+  x: 865 + (Math.random() - 0.5) * 14,
+  y: 350 - i * 10,
+  r: 6 + Math.random() * 10,
+  vy: -0.45 - Math.random() * 0.35,
+  vx: (Math.random() - 0.5) * 0.25,
+  alpha: 0.25 * (1 - i / 18),
+}));
+
+let time = 0;
+
 function drawWallAndPlanks() {
   // Base wall gradient
   const wallGrad = ctx.createLinearGradient(0, 0, 0, 500);
@@ -159,6 +171,163 @@ function updateAndDrawDust() {
   ctx.globalAlpha = 1;
 }
 
+function drawPipes() {
+  ctx.save();
+  // Main horizontal copper pipe along upper wall
+  const pipeGrad = ctx.createLinearGradient(0, 96, 0, 114);
+  pipeGrad.addColorStop(0, "#7a4a2a");
+  pipeGrad.addColorStop(0.45, "#c9834b");
+  pipeGrad.addColorStop(1, "#5c331a");
+
+  ctx.fillStyle = pipeGrad;
+  ctx.fillRect(0, 96, WIDTH, 18);
+
+  // Vertical drop pipe to steam pump
+  const vPipeGrad = ctx.createLinearGradient(855, 0, 875, 0);
+  vPipeGrad.addColorStop(0, "#5c331a");
+  vPipeGrad.addColorStop(0.45, "#c9834b");
+  vPipeGrad.addColorStop(1, "#7a4a2a");
+  ctx.fillStyle = vPipeGrad;
+  ctx.fillRect(855, 105, 20, 260);
+
+  // Pipe flanges & joints
+  ctx.fillStyle = "#8a5a36";
+  [180, 420, 680, 865, 1040].forEach((x) => {
+    ctx.fillRect(x - 6, 92, 12, 26);
+  });
+  ctx.fillRect(850, 180, 30, 10);
+  ctx.fillRect(850, 280, 30, 10);
+
+  // Brass valve wheel on vertical pipe
+  ctx.strokeStyle = "#b84a39";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(845, 235, 14, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawGear(cx, cy, outerR, teeth, angle, color, innerColor) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = "#2b1c10";
+  ctx.lineWidth = 2;
+
+  const innerR = outerR - 8;
+  ctx.beginPath();
+  for (let i = 0; i < teeth * 2; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const a = (i * Math.PI) / teeth;
+    const x = Math.cos(a) * r;
+    const y = Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner hub
+  ctx.fillStyle = innerColor;
+  ctx.beginPath();
+  ctx.arc(0, 0, outerR * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Center axle
+  ctx.fillStyle = "#3a2d24";
+  ctx.beginPath();
+  ctx.arc(0, 0, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawGears() {
+  drawGear(735, 395, 42, 12, time * 0.8, "#b58947", "#6e4e23");
+  drawGear(798, 432, 28, 8, -time * 1.2 + 0.3, "#8f6b38", "#4d3619");
+  drawGear(680, 440, 24, 8, -time * 1.4, "#9aa3ab", "#4e565e");
+}
+
+function drawWoodenTables() {
+  // Secondary wooden side table on the left
+  ctx.save();
+  ctx.fillStyle = "#5a3821";
+  ctx.fillRect(65, 430, 190, 16);
+  ctx.fillStyle = "#3d2414";
+  ctx.fillRect(82, 446, 16, 62);
+  ctx.fillRect(222, 446, 16, 62);
+  ctx.restore();
+}
+
+function drawSteamPumpAndGlass() {
+  const pistonOffset = Math.sin(time * 3.2) * 14;
+
+  ctx.save();
+  // Cast-iron base on workbench
+  ctx.fillStyle = "#2f3337";
+  ctx.fillRect(790, 476, 175, 24);
+
+  // Brass boiler / cylinder
+  const cylGrad = ctx.createLinearGradient(835, 0, 895, 0);
+  cylGrad.addColorStop(0, "#6b4724");
+  cylGrad.addColorStop(0.5, "#d49b54");
+  cylGrad.addColorStop(1, "#59391b");
+  ctx.fillStyle = cylGrad;
+  ctx.fillRect(835, 365, 60, 111);
+
+  // Glass sight-chamber / pressure dome next to pump
+  ctx.fillStyle = "rgba(170, 220, 235, 0.22)";
+  ctx.strokeStyle = "rgba(220, 245, 255, 0.55)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(910, 385, 40, 91, 14);
+  ctx.fill();
+  ctx.stroke();
+
+  // Glass highlight
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(918, 396);
+  ctx.lineTo(918, 464);
+  ctx.stroke();
+
+  // Animated water/steam level inside glass
+  const levelY = 440 + Math.sin(time * 2.5) * 4;
+  ctx.fillStyle = "rgba(120, 195, 220, 0.35)";
+  ctx.fillRect(912, levelY, 36, 474 - levelY);
+
+  // Reciprocating piston rod
+  ctx.fillStyle = "#b8c0c7";
+  ctx.fillRect(805, 420 + pistonOffset, 30, 8);
+  ctx.fillStyle = "#7a828a";
+  ctx.fillRect(796, 412 + pistonOffset, 12, 24);
+  ctx.restore();
+}
+
+function updateAndDrawSteam() {
+  ctx.save();
+  for (const puff of steamPuffs) {
+    puff.y += puff.vy;
+    puff.x += puff.vx;
+    puff.r += 0.08;
+    puff.alpha -= 0.0025;
+    if (puff.alpha <= 0 || puff.y < 180) {
+      puff.x = 865 + (Math.random() - 0.5) * 10;
+      puff.y = 355;
+      puff.r = 5 + Math.random() * 5;
+      puff.alpha = 0.28;
+    }
+    ctx.fillStyle = `rgba(235, 240, 245, ${puff.alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(puff.x, puff.y, puff.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawTitleBadge() {
   ctx.save();
   ctx.fillStyle = "rgba(20, 12, 8, 0.65)";
@@ -175,15 +344,21 @@ function drawTitleBadge() {
 
   ctx.fillStyle = "#c9a87c";
   ctx.font = "13px Georgia, serif";
-  ctx.fillText("Workshop Ready • Phase 1", 40, 68);
+  ctx.fillText("Steampump Workshop • Phase 2", 40, 68);
   ctx.restore();
 }
 
 function render() {
+  time += 0.016;
   ctx.clearRect(0, 0, WIDTH, HEIGHT);
   drawWallAndPlanks();
+  drawPipes();
   drawHangingTools();
+  drawGears();
+  drawWoodenTables();
   drawWorkbench();
+  drawSteamPumpAndGlass();
+  updateAndDrawSteam();
   drawOverheadLamp();
   updateAndDrawDust();
   drawTitleBadge();
