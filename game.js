@@ -38,11 +38,20 @@ const state = {
 };
 
 const interactiveParts = [
+  { id: "glassTube", label: "Glass Tube (Click / T to Heat)", x: 432, y: 205, w: 66, h: 80 },
   { id: "burner", label: "Heating Chamber (Click / H)", x: 405, y: 408, w: 120, h: 62 },
   { id: "valve", label: "Steam Valve (Click / V)", x: 825, y: 215, w: 40, h: 40 },
   { id: "pump", label: "Steam Pump (Click / P)", x: 790, y: 365, w: 175, h: 135 },
   { id: "gears", label: "Gear Drive (Click / G)", x: 655, y: 355, w: 170, h: 110 },
 ];
+
+// Boiling bubbles inside the glass hypsometer tube (Phase 5)
+const boilingBubbles = Array.from({ length: 14 }, () => ({
+  x: 440 + Math.random() * 50,
+  y: 278 - Math.random() * 45,
+  r: 1.5 + Math.random() * 2.5,
+  vy: 0.5 + Math.random() * 0.9,
+}));
 
 function getCanvasCoords(e) {
   const rect = canvas.getBoundingClientRect();
@@ -59,7 +68,11 @@ function findHoveredPart(x, y) {
 }
 
 function activatePart(partId) {
-  if (partId === "burner") {
+  if (partId === "glassTube") {
+    state.burnerOn = true;
+    state.heatLevel = Math.min(1, state.heatLevel + 0.25);
+    state.temperature = Math.min(120, state.temperature + 4);
+  } else if (partId === "burner") {
     state.burnerOn = !state.burnerOn;
   } else if (partId === "pump") {
     state.pumpActive = !state.pumpActive;
@@ -94,6 +107,8 @@ window.addEventListener("keydown", (e) => {
     activatePart("valve");
   } else if (key === "g") {
     activatePart("gears");
+  } else if (key === "t") {
+    activatePart("glassTube");
   } else if (e.key === "ArrowUp") {
     e.preventDefault();
     state.heatLevel = Math.min(1, state.heatLevel + 0.1);
@@ -425,7 +440,7 @@ function drawTitleBadge() {
 
   ctx.fillStyle = "#c9a87c";
   ctx.font = "13px Georgia, serif";
-  ctx.fillText("Interactive Workshop • Phase 4", 40, 68);
+  ctx.fillText("Boiling & Heating • Phase 5", 40, 68);
   ctx.restore();
 }
 
@@ -538,19 +553,55 @@ function drawHypsometerMachine() {
   ctx.fillRect(415, 285, 100, 123);
 
   // Upper glass condenser / hypsometer dome
-  ctx.fillStyle = "rgba(175, 225, 240, 0.25)";
-  ctx.strokeStyle = "rgba(225, 245, 255, 0.65)";
+  const isBoiling = tempC >= 98;
+  ctx.fillStyle = isBoiling
+    ? "rgba(255, 200, 145, 0.30)"
+    : "rgba(175, 225, 240, 0.25)";
+  ctx.strokeStyle = isBoiling
+    ? "rgba(255, 220, 165, 0.85)"
+    : "rgba(225, 245, 255, 0.65)";
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.roundRect(432, 205, 66, 80, 18);
   ctx.fill();
   ctx.stroke();
 
+  // Liquid inside glass tube
+  ctx.fillStyle = isBoiling
+    ? "rgba(240, 180, 110, 0.38)"
+    : "rgba(120, 195, 220, 0.32)";
+  ctx.fillRect(434, 246, 62, 37);
+
+  // Boiling bubbles animation when temperature >= 98 C
+  if (tempC >= 90) {
+    const intensity = Math.min(1, (tempC - 90) / 15);
+    ctx.fillStyle = `rgba(255, 250, 235, ${0.4 + intensity * 0.45})`;
+    for (const b of boilingBubbles) {
+      b.y -= b.vy * (0.5 + intensity * 1.4);
+      b.x += Math.sin(time * 8 + b.y) * 0.3;
+      if (b.y < 246) {
+        b.y = 280;
+        b.x = 440 + Math.random() * 50;
+      }
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r * (0.7 + intensity * 0.5), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   // Thermometer stem inside glass dome
+  const mercuryH = Math.max(8, Math.min(50, ((tempC - 20) / 100) * 50));
   ctx.fillStyle = "#d9e2e8";
   ctx.fillRect(462, 218, 6, 56);
   ctx.fillStyle = "#d93829";
-  ctx.fillRect(463, 238 - pulse * 5, 4, 34 + pulse * 5);
+  ctx.fillRect(463, 272 - mercuryH, 4, mercuryH);
+
+  // Boiling status label above glass tube
+  if (isBoiling) {
+    ctx.fillStyle = "#ffd27d";
+    ctx.font = "bold 11px monospace";
+    ctx.fillText("BOILING!", 438, 198);
+  }
 
   // Connecting pipe from boiler to pressure gauge
   ctx.strokeStyle = "#b87b3e";
