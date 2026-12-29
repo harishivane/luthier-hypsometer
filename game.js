@@ -35,9 +35,14 @@ const state = {
   temperature: 98.4,
   pressure: 101.3,
   hoveredPart: null,
+  elevation: 500, // meters (0m to 3000m)
+  measuring: false,
+  measureProgress: 0, // 0 to 100
+  measuredElevation: null,
 };
 
 const interactiveParts = [
+  { id: "shaft", label: "Elevation Shaft (Click / M to Measure)", x: 1055, y: 120, w: 95, h: 380 },
   { id: "glassTube", label: "Glass Tube (Click / T to Heat)", x: 432, y: 205, w: 66, h: 80 },
   { id: "burner", label: "Heating Chamber (Click / H)", x: 405, y: 408, w: 120, h: 62 },
   { id: "valve", label: "Steam Valve (Click / V)", x: 825, y: 215, w: 40, h: 40 },
@@ -83,6 +88,9 @@ function activatePart(partId) {
     state.pressure = Math.max(90, state.pressure - 10);
   } else if (partId === "gears") {
     state.gearBoost = !state.gearBoost;
+  } else if (partId === "shaft") {
+    state.measuring = true;
+    state.measureProgress = 0;
   }
 }
 
@@ -113,6 +121,14 @@ window.addEventListener("keydown", (e) => {
     activatePart("gears");
   } else if (key === "t") {
     activatePart("glassTube");
+  } else if (key === "m") {
+    activatePart("shaft");
+  } else if (key === "w") {
+    state.elevation = Math.min(3000, state.elevation + 250);
+    state.measuredElevation = null;
+  } else if (key === "s") {
+    state.elevation = Math.max(0, state.elevation - 250);
+    state.measuredElevation = null;
   } else if (e.key === "ArrowUp") {
     e.preventDefault();
     state.heatLevel = Math.min(1, state.heatLevel + 0.1);
@@ -444,7 +460,7 @@ function drawTitleBadge() {
 
   ctx.fillStyle = "#c9a87c";
   ctx.font = "13px Georgia, serif";
-  ctx.fillText("Pressure & Valves • Phase 6", 40, 68);
+  ctx.fillText("Elevation & Shafts • Phase 7", 40, 68);
   ctx.restore();
 }
 
@@ -461,7 +477,7 @@ function drawControlsHint() {
   ctx.fillStyle = "#d9c2a3";
   ctx.font = "12px monospace";
   ctx.fillText(
-    "Click parts or keys: [H] Burner  [T] Heat Tube  [E/+] +Press  [V/-] Vent  [G] Gears",
+    "Click parts or keys: [H] Burner [T] Heat [E/+] +Press [V/-] Vent [W/S] Shaft [M] Measure",
     38,
     HEIGHT - 33
   );
@@ -497,6 +513,76 @@ function updateSimulation() {
     ? 95 + state.heatLevel * 22 + (state.pumpActive ? 3 : 0)
     : 92;
   state.pressure += (targetPressure - state.pressure) * 0.025;
+
+  if (state.measuring) {
+    const rate = state.burnerOn ? 0.9 : 0.35;
+    state.measureProgress = Math.min(100, state.measureProgress + rate);
+    if (state.measureProgress >= 100) {
+      state.measuring = false;
+      state.measuredElevation = state.elevation;
+    }
+  }
+}
+
+function drawVerticalShaft() {
+  const sx = 1070;
+  const sy = 125;
+  const sw = 68;
+  const sh = 370;
+
+  ctx.save();
+  // Shaft frame
+  ctx.fillStyle = "#1b1410";
+  ctx.strokeStyle = "#6e4b30";
+  ctx.lineWidth = 3;
+  ctx.fillRect(sx, sy, sw, sh);
+  ctx.strokeRect(sx, sy, sw, sh);
+
+  // Height markers (0m at bottom to 3000m at top)
+  ctx.fillStyle = "#c9a87c";
+  ctx.font = "11px monospace";
+  for (let m = 0; m <= 3000; m += 500) {
+    const ratio = m / 3000;
+    const my = sy + sh - 16 - ratio * (sh - 32);
+    ctx.strokeStyle = "#8a623b";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(sx + 4, my);
+    ctx.lineTo(sx + 16, my);
+    ctx.stroke();
+    ctx.fillText(`${m}m`, sx + 20, my + 4);
+  }
+
+  // Current elevation carriage
+  const elevRatio = state.elevation / 3000;
+  const cy = sy + sh - 16 - elevRatio * (sh - 32);
+  ctx.fillStyle = "#dba45c";
+  ctx.fillRect(sx + 2, cy - 5, 16, 10);
+
+  // Measurement progress bar below shaft
+  ctx.fillStyle = "rgba(20, 12, 8, 0.85)";
+  ctx.strokeStyle = "#8a623b";
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(sx - 18, sy + sh + 14, 108, 44);
+  ctx.strokeRect(sx - 18, sy + sh + 14, 108, 44);
+
+  ctx.fillStyle = "#e8d5b7";
+  ctx.font = "11px monospace";
+  if (state.measuring) {
+    ctx.fillText(`MEASURING ${Math.floor(state.measureProgress)}%`, sx - 12, sy + sh + 30);
+    ctx.fillStyle = "#4caf50";
+    ctx.fillRect(sx - 12, sy + sh + 38, (state.measureProgress / 100) * 96, 8);
+  } else if (state.measuredElevation !== null) {
+    ctx.fillStyle = "#90ee90";
+    ctx.fillText(`ELEV: ${state.measuredElevation}m`, sx - 12, sy + sh + 32);
+    ctx.fillStyle = "#c9a87c";
+    ctx.fillText("DONE [M]", sx - 12, sy + sh + 48);
+  } else {
+    ctx.fillText(`ALT: ${state.elevation}m`, sx - 12, sy + sh + 32);
+    ctx.fillStyle = "#f2b866";
+    ctx.fillText("PRESS [M]", sx - 12, sy + sh + 48);
+  }
+  ctx.restore();
 }
 
 function drawHypsometerMachine() {
@@ -712,6 +798,7 @@ function render() {
   drawWorkbench();
   drawHypsometerMachine();
   drawSteamPumpAndGlass();
+  drawVerticalShaft();
   updateAndDrawSteam();
   drawOverheadLamp();
   updateAndDrawDust();
